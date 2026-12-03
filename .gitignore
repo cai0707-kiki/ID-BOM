@@ -29,6 +29,10 @@ npm-debug.log*
 # Local maintenance scripts (not part of the distributed site)
 tools/
 
+# Local plans, tests and maintainer docs (not part of the distributed site)
+plans/
+tests/
+
 # Python bytecode cache
 __pycache__/
 *.pyc
