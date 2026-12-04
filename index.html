@@ -2182,7 +2182,18 @@
                 return s.trim().toLowerCase();
             }).filter(function(s) { return s.length > 0; });
 
-            // 统计匹配到的配件总数和其中标配数
+            // 相机侧被标记为标配的标签（与 buildIdAccItems 的 bothStd 口径一致）
+            var refFlags = (idCurrentMatch[cfg.flagCol] || '').split(';').map(function(s) {
+                return s.trim();
+            });
+            var camStdTags = {};
+            refTags.forEach(function(t, idx) {
+                if (refFlags[idx] === '1') camStdTags[t] = true;
+            });
+
+            // 统计匹配总数，以及「相机侧标配 且 配件侧标配」的真标配数
+            // 不能只看配件侧 flag：两个配件都为 1、靠相机侧区分主次时（如 ID2000M 调焦款镜头罩），
+            // stdCount 会被误算成 matchCount 而隐藏入口，导致另一个选配项无法调出。
             var matchCount = 0;
             var stdCount = 0;
             idAllRows.forEach(function(r) {
@@ -2196,7 +2207,7 @@
                         for (var p = 0; p < accParts.length; p++) {
                             if (accParts[p] === refTags[k]) {
                                 matchCount++;
-                                if (accFlag === '1') stdCount++;
+                                if (camStdTags[refTags[k]] && accFlag === '1') stdCount++;
                                 return;
                             }
                         }
@@ -3269,6 +3280,15 @@
                 return s.trim().toLowerCase();
             }).filter(function(s) { return s.length > 0; });
 
+            // 相机侧被标记为标配的标签（与 buildScAccItems 的 bothStd 口径一致）
+            var refFlags = (scCurrentMatch[cfg.flagCol] || '').split(';').map(function(s) {
+                return s.trim();
+            });
+            var camStdTags = {};
+            refTags.forEach(function(t, idx) {
+                if (refFlags[idx] === '1') camStdTags[t] = true;
+            });
+
             var matchCount = 0;
             var stdCount = 0;
             scAllRows.forEach(function(r) {
@@ -3282,7 +3302,7 @@
                         for (var p = 0; p < accParts.length; p++) {
                             if (accParts[p] === refTags[k]) {
                                 matchCount++;
-                                if (accFlag === '1') stdCount++;
+                                if (camStdTags[refTags[k]] && accFlag === '1') stdCount++;
                                 return;
                             }
                         }
