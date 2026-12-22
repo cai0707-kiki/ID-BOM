@@ -374,9 +374,9 @@
             var isClosed = state.closed.indexOf(g.title) !== -1;
             var sign = isClosed ? '+' : '−';
             h += '<tr class="pda-group-row"><th colspan="' + (shown.length + 1) + '">';
-            h += '<button type="button" class="pda-group-btn" onclick="pdaToggleGroup(\'' +
+            h += '<span class="pda-group-inner"><button type="button" class="pda-group-btn" onclick="pdaToggleGroup(\'' +
                  jsAttr(g.title) + '\')" aria-expanded="' + (isClosed ? 'false' : 'true') + '">' +
-                 sign + ' ' + esc(g.title) + ' · ' + g.keys.length + '</button>';
+                 sign + ' ' + esc(g.title) + ' · ' + g.keys.length + '</button></span>';
             h += '</th></tr>';
             if (isClosed) return;
             g.keys.forEach(function (p) {

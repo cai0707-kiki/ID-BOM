@@ -1210,6 +1210,8 @@
         .pda-table-fixed th,.pda-table-fixed td{white-space:pre-line}
         .pda-table th,.pda-table td{padding:6px 8px;border:1px solid #e2e8f0;text-align:left;white-space:pre-line;word-wrap:break-word;overflow-wrap:break-word}
         .pda-table thead{position:sticky;top:0;z-index:10;background:#1e293b;color:white}
+        /* 表头「参数项」列同样需要横向固定 */
+        .pda-table thead th:first-child{position:sticky;left:0;z-index:14;background:#1e293b}
         .pda-table th{background:#1e293b;color:white;font-weight:600;font-size:11px;text-align:center}
         .pda-table th:not(:first-child),.pda-table td:not(:first-child){min-width:348px}
         .pda-table th:first-child,.pda-table td:first-child{width:130px;min-width:130px;max-width:130px;white-space:normal}
@@ -1257,8 +1259,11 @@
         .pda-table th:not(:first-child),.pda-table td:not(:first-child){min-width:170px}
         .pda-table th label{display:inline-flex;align-items:center;gap:4px;cursor:pointer;font-size:11px;justify-content:center}
         .pda-table th input[type=checkbox]{cursor:pointer;margin:0}
-        .pda-group-row th{padding:0 !important;background:#f1f5f9;border-color:#e2e8f0}
-        .pda-group-btn{width:100%;text-align:left;padding:6px 10px;border:none;background:transparent;font-size:11px;font-weight:700;color:#1e293b;cursor:pointer;letter-spacing:.02em}
+        .pda-group-row th{padding:0 !important;background:#f1f5f9;border-color:#e2e8f0;text-align:left}
+        /* 分组行是 colspan 合并单元格，宽度=整表宽，无法直接 sticky；
+           用一个固定宽度（=首列宽130px）的内层容器做 sticky，标题才会跟着横向滚动固定在左侧。 */
+        .pda-group-inner{position:sticky;left:0;display:inline-block;width:130px;box-sizing:border-box;background:#f1f5f9}
+        .pda-group-btn{box-sizing:border-box;width:130px;text-align:left;padding:6px 10px;border:none;background:transparent;font-size:11px;font-weight:700;color:#1e293b;cursor:pointer;letter-spacing:.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
         .pda-group-btn:hover{background:#e2e8f0}
         .pda-param-name{font-weight:600;color:#1e293b;background:#f8fafc;position:sticky;left:0;z-index:2}
         .pda-diff-row td{background:#fef3c7}
@@ -1301,6 +1306,9 @@
             .pda-table{font-size:10px}
             .pda-table th,.pda-table td{padding:5px 6px}
             .pda-table th:first-child,.pda-table td:first-child{width:90px;min-width:90px;max-width:90px}
+            .pda-table thead th:first-child{width:90px;min-width:90px;max-width:90px}
+            .pda-group-inner{width:90px}
+            .pda-group-btn{width:90px;padding:5px 6px;font-size:10px}
             .pda-param-name{max-width:90px;word-break:break-all;font-size:10px}
             .pda-tools-bar{padding:6px 12px;min-height:32px}
             .pda-selected-area{margin-left:0;width:100%;justify-content:flex-start}
