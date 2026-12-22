@@ -25,6 +25,9 @@
 </script>
     <style>
         *{margin:0;padding:0;box-sizing:border-box}
+        /* 始终为纵向滚动条预留位置：避免页面内容高度变化（如切到「仅差异」、切换筛选结果）
+           时滚动条出现/消失，导致整页可用宽度忽多忽少 15px 而引起布局横向抖动 */
+        html{scrollbar-gutter:stable}
         body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Microsoft YaHei",sans-serif;background:#f0f2f5;color:#333;min-height:100vh}
         .header{background:#1e293b;color:white;padding:10px 20px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:100}
         .header-left{display:flex;align-items:center;gap:12px}
@@ -1196,9 +1199,15 @@
         .pda-filter-select{padding:5px 8px;border:1px solid #e2e8f0;border-radius:4px;font-size:12px;color:#333;background:white;cursor:pointer;appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%2364748b' d='M6 8L1 3h10z'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 8px center}
         .pda-filter-select:focus{outline:none;border-color:#f97316;box-shadow:0 0 0 2px rgba(249,115,22,0.1)}
         .pda-table-scroll{overflow-x:auto;flex:1}
+        /* 始终为纵向滚动条预留占位：避免行数变化（如「仅差异」筛掉长文本）时
+           可用宽度突变，导致对比表格整体宽度跳动 */
+        .pda-table-scroll{scrollbar-gutter:stable}
         @media(min-width:769px){.pda-table-scroll{max-height:calc(100vh - 220px);overflow:auto}}
         @media(min-width:769px){.updates-list{max-height:calc(100vh - 220px);overflow:auto}}
         .pda-table{border-collapse:collapse;font-size:11px}
+        /* 对比模式：固定布局。列宽只由容器宽度与列数决定，不随「仅差异」筛掉长文本而收缩 */
+        .pda-table-fixed{table-layout:fixed;width:100%}
+        .pda-table-fixed th,.pda-table-fixed td{white-space:pre-line}
         .pda-table th,.pda-table td{padding:6px 8px;border:1px solid #e2e8f0;text-align:left;white-space:pre-line;word-wrap:break-word;overflow-wrap:break-word}
         .pda-table thead{position:sticky;top:0;z-index:10;background:#1e293b;color:white}
         .pda-table th{background:#1e293b;color:white;font-weight:600;font-size:11px;text-align:center}
@@ -1207,6 +1216,102 @@
         .pda-table tbody tr:nth-child(even){background:#f8fafc}
         .pda-table tbody tr:hover{background:#fff7ed}
         .pda-table td:first-child{font-weight:600;color:#1e293b;background:#f1f5f9}
+
+        /* ===== PDA 选型 三模式改造 ===== */
+        /* 标题 · 搜索 · 模式条 同一行 */
+        .pda-header{display:flex;flex-wrap:nowrap;gap:12px;align-items:center}
+        .pda-header-tools{display:flex;align-items:center;gap:8px;flex:1;min-width:0;justify-content:flex-end}
+        .pda-mode-bar{display:flex;gap:4px;background:#f1f5f9;padding:3px;border-radius:8px;flex-wrap:nowrap;flex:0 0 auto}
+        .pda-mode-btn{padding:5px 12px;border:none;background:transparent;border-radius:6px;font-size:12px;font-weight:600;color:#64748b;cursor:pointer;white-space:nowrap;transition:all .15s}
+        .pda-mode-btn:hover:not(:disabled){background:#e2e8f0;color:#1e293b}
+        .pda-mode-btn.active{background:#f97316;color:#fff;box-shadow:0 1px 3px rgba(249,115,22,.3)}
+        .pda-mode-btn:disabled{opacity:.4;cursor:not-allowed}
+        .pda-search{flex:1 1 auto;min-width:120px;max-width:340px;padding:6px 10px;border:1px solid #e2e8f0;border-radius:6px;font-size:12px}
+        .pda-search:focus{outline:none;border-color:#f97316;box-shadow:0 0 0 2px rgba(249,115,22,.1)}
+        .pda-sheet-btn{display:none;padding:6px 14px;border:1px solid #e2e8f0;background:#fff;border-radius:6px;font-size:12px;font-weight:600;color:#475569;cursor:pointer;white-space:nowrap}
+        .pda-filter-bar{display:flex;flex-wrap:wrap;gap:6px;padding:8px 12px;background:#f8fafc;border-bottom:1px solid #e2e8f0}
+        .pda-filter-select.applied{border-color:#f97316;background-color:#fff7ed}
+        .pda-tools-bar{display:flex;align-items:center;gap:8px;flex-wrap:nowrap;padding:0 12px;border-bottom:1px solid #e2e8f0;height:44px;min-height:44px;box-sizing:border-box;overflow:hidden}
+        .pda-count{font-size:12px;color:#64748b;font-weight:600;white-space:nowrap}
+        .pda-chips{display:flex;gap:6px;flex-wrap:nowrap;align-items:center;overflow-x:auto;overflow-y:hidden;min-width:0;scrollbar-width:thin}
+        .pda-chip{display:inline-flex;align-items:center;gap:4px;padding:3px 8px;background:#fff7ed;border:1px solid #fdba74;border-radius:12px;font-size:11px;color:#c2410c;cursor:pointer;white-space:nowrap}
+        .pda-chip:hover{background:#ffedd5}
+        .pda-chip-x{font-weight:700;font-size:12px;line-height:1}
+        .pda-reset-btn{padding:3px 8px;border:none;background:none;font-size:11px;color:#64748b;cursor:pointer;text-decoration:underline;white-space:nowrap}
+        .pda-reset-btn:hover{color:#f97316}
+        .pda-selected-area{display:flex;align-items:center;gap:8px;margin-left:auto;flex-wrap:nowrap;justify-content:flex-end;min-width:0;flex:0 1 auto}
+        .pda-sel-count{font-size:12px;color:#c2410c;background:#fff7ed;border:1px solid #fdba74;border-radius:12px;padding:3px 9px;white-space:nowrap}
+        .pda-sel-chips{display:flex;gap:6px;flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;max-width:100%;min-width:0;scrollbar-width:thin}
+        .pda-sel-chips button{padding:3px 8px;background:#fff;border:1px solid #fdba74;border-radius:12px;font-size:11px;color:#c2410c;cursor:pointer;white-space:nowrap}
+        .pda-sel-chips button:hover{background:#ffedd5}
+        .pda-btn-mini{padding:4px 10px;font-size:11px}
+        .pda-diff-tools{display:none;align-items:center;gap:10px;padding:8px 12px;border-bottom:1px solid #e2e8f0;background:#fff7ed}
+        .pda-diff-label{display:inline-flex;align-items:center;gap:5px;font-size:12px;color:#475569;cursor:pointer}
+        .pda-btn{padding:5px 12px;border:1px solid #e2e8f0;background:#fff;border-radius:6px;font-size:12px;font-weight:600;color:#475569;cursor:pointer;white-space:nowrap}
+        .pda-btn:hover:not(:disabled){border-color:#f97316;color:#f97316}
+        .pda-btn-primary{background:#f97316;border-color:#f97316;color:#fff}
+        .pda-btn-primary:hover:not(:disabled){background:#ea580c;border-color:#ea580c;color:#fff}
+        .pda-btn:disabled{opacity:.4;cursor:not-allowed}
+        .pda-table-area{flex:1;min-height:0;display:flex;flex-direction:column}
+        .pda-table-scroll{overflow:auto;flex:1;min-height:0}
+        .pda-table th:not(:first-child),.pda-table td:not(:first-child){min-width:170px}
+        .pda-table th label{display:inline-flex;align-items:center;gap:4px;cursor:pointer;font-size:11px;justify-content:center}
+        .pda-table th input[type=checkbox]{cursor:pointer;margin:0}
+        .pda-group-row th{padding:0 !important;background:#f1f5f9;border-color:#e2e8f0}
+        .pda-group-btn{width:100%;text-align:left;padding:6px 10px;border:none;background:transparent;font-size:11px;font-weight:700;color:#1e293b;cursor:pointer;letter-spacing:.02em}
+        .pda-group-btn:hover{background:#e2e8f0}
+        .pda-param-name{font-weight:600;color:#1e293b;background:#f8fafc;position:sticky;left:0;z-index:2}
+        .pda-diff-row td{background:#fef3c7}
+        .pda-diff-row .pda-param-name{background:#fde68a}
+        .pda-empty{padding:32px 16px;text-align:center;color:#94a3b8;font-size:13px}
+        .pda-empty-cell{text-align:center;color:#94a3b8;padding:24px}
+        .pda-detail-modal{width:min(820px,calc(100vw - 24px))}
+        .pda-detail-meta{display:flex;gap:16px;flex-wrap:wrap;padding:0 0 10px;margin-bottom:10px;border-bottom:1px solid #e2e8f0;font-size:12px;color:#334155}
+        .pda-detail-meta b{color:#64748b;font-weight:600;margin-right:6px}
+        .pda-detail-block{margin-bottom:12px}
+        .pda-detail-block h4{margin:0 0 5px;font-size:12px;color:#f97316;font-weight:700}
+        .pda-detail-block p{margin:0;font-size:12px;line-height:1.65;color:#334155;white-space:pre-line}
+        .pda-detail-note{margin:-4px 0 10px;padding:6px 10px;background:#f1f5f9;border-left:3px solid #cbd5e1;border-radius:3px;font-size:11px;color:#64748b}
+        .pda-detail-group{border:1px solid #e2e8f0;border-radius:6px;margin-bottom:8px;overflow:hidden}
+        .pda-detail-group summary{padding:7px 10px;background:#f8fafc;font-size:12px;font-weight:700;color:#1e293b;cursor:pointer;list-style:none}
+        .pda-detail-group summary::-webkit-details-marker{display:none}
+        .pda-detail-group summary:hover{background:#f1f5f9}
+        .pda-detail-group[open] summary{border-bottom:1px solid #e2e8f0}
+        .pda-detail-spec{display:grid;grid-template-columns:150px 1fr;gap:8px;padding:5px 10px;font-size:11px;border-bottom:1px solid #f8fafc}
+        .pda-detail-spec:last-child{border-bottom:none}
+        .pda-detail-spec b{color:#64748b;font-weight:600;word-break:break-all}
+        .pda-detail-spec span{color:#334155;white-space:pre-line;word-break:break-word}
+
+        /* 移动端：768 以下 */
+        @media(max-width:768px){
+            .pda-sheet-btn{display:inline-block}
+            /* 覆盖全局 #pagePda 的 overflow:visible，保持表格内部滚动 */
+            #pagePda.pda-page{overflow:hidden !important;gap:8px !important}
+            #pagePda.pda-page .content-panel{min-height:0}
+            .pda-header{display:flex;flex-direction:column;align-items:stretch;gap:8px}
+            .pda-header-tools{flex-wrap:wrap;justify-content:space-between}
+            .pda-search{flex:1 1 100%;max-width:none;order:1}
+            .pda-sheet-btn{order:2;flex:0 0 auto}
+            .pda-mode-bar{order:3;width:100%}
+            .pda-mode-btn{flex:1;padding:6px 8px;font-size:11px}
+            .pda-filter-bar{position:fixed;left:0;right:0;bottom:0;top:auto;z-index:1200;max-height:70vh;overflow-y:auto;flex-direction:column;gap:8px;padding:12px;border-radius:14px 14px 0 0;box-shadow:0 -8px 28px rgba(15,23,42,.2);transform:translateY(105%);transition:transform .25s ease;display:none}
+            .pda-filter-bar.pda-sheet-open{display:flex;transform:translateY(0)}
+            .pda-filter-bar .pda-filter-item{min-width:0;flex:1 1 100%}
+            .pda-table th:not(:first-child),.pda-table td:not(:first-child){min-width:120px}
+            .pda-table{font-size:10px}
+            .pda-table th,.pda-table td{padding:5px 6px}
+            .pda-table th:first-child,.pda-table td:first-child{width:90px;min-width:90px;max-width:90px}
+            .pda-param-name{max-width:90px;word-break:break-all;font-size:10px}
+            .pda-tools-bar{padding:6px 12px;min-height:32px}
+            .pda-selected-area{margin-left:0;width:100%;justify-content:flex-start}
+            .pda-detail-spec{grid-template-columns:100px 1fr;font-size:11px}
+            .pda-detail-modal{width:100%;max-width:none}
+        }
+        /* 平板：769 - 1024 */
+        @media(max-width:1024px) and (min-width:769px){
+            .pda-table th:not(:first-child),.pda-table td:not(:first-child){min-width:140px}
+            .pda-filter-item{min-width:88px}
+        }
 
         /* 产品动态页样式 */
         .updates-filters{display:flex;flex-wrap:wrap;gap:12px}
@@ -1238,6 +1343,165 @@
         .update-item-footer{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-top:6px;padding-top:6px;border-top:1px dashed #e2e8f0}
         .update-item-doc{display:inline-flex;align-items:center;gap:4px;padding:4px 10px;font-size:11px;font-weight:600;color:#f97316;background:rgba(249,115,22,0.08);border:1px solid rgba(249,115,22,0.25);border-radius:6px;text-decoration:none;transition:all 0.15s;white-space:nowrap}
         .update-item-doc:hover{background:#f97316;color:#fff}
+
+        /* ====== 桌面端满高布局：滚动条落在各页面容器内部，而不是浏览器整页 ======
+           思路同 Code-reader-selection：body 锁成视口高度 + overflow:hidden，
+           header 固定、container 吃掉剩余高度；中间每一层都必须 min-height:0
+           （flex 子项默认 min-height:auto，会拒绝收缩到内容高度以下，导致撑高父级，
+           最内层的 overflow:auto 拿不到可滚动空间，内部滚动彻底失效）。
+           仅作用于 min-width:769px，移动端（max-width:768px）保持原有整页滚动不变。 */
+        @media (min-width:769px){
+            /* 满高布局下整页不会再出现滚动条，scrollbar-gutter 预留的 15px 纯属浪费，重置掉 */
+            html{height:100%;overflow:hidden;scrollbar-gutter:auto}
+            body{height:100%;min-height:0;overflow:hidden;display:flex;flex-direction:column}
+
+            /* container 必须撑满 body 宽度：body 是 flex 列，容器原有的 margin:0 auto
+               会在交叉轴上产生 auto margin，从而取消 stretch，宽度退化成 fit-content。
+               结果就是配单页「无数据」时内容变窄、整块居中，「有数据」时才铺满 ——
+               这里把宽度锁成 100%，两种状态布局完全一致。 */
+            .container{width:100%}
+
+            /* header 不再需要 sticky（页面已不可滚），改为固定高度项 */
+            .header{flex:0 0 auto;position:static}
+
+            /* container 吃掉 header 以外的全部高度 */
+            .container{flex:1 1 0%;height:auto;min-height:0;overflow:hidden;box-sizing:border-box}
+
+            /* 左侧导航：本身可滚动，且拉伸到容器全高 */
+            .nav-sidebar{max-height:100%;overflow-y:auto;position:static;align-self:stretch;height:auto}
+
+            /* 所有页面容器：锁成 flex 列，禁止溢出撑高 */
+            #pageHome,#pageIdBom,#pageScBom,#pageVm,#pageCmp,
+            #pageIdOverview,#pageScOverview,#pagePda,#pageUpdates{min-height:0;overflow:hidden}
+
+            /* 首页：整页内容自己滚 */
+            #pageHome{overflow-y:auto}
+
+            /* 配单页：左栏与右侧内容区各自滚动 */
+            #pageIdBom .sidebar,#pageScBom .sidebar{overflow-y:auto;min-height:0}
+            #pageIdBom .content,#pageScBom .content{min-height:0;overflow:hidden;padding-bottom:0}
+            #pageIdBom .content-panel,#pageScBom .content-panel{flex:1 1 0%;min-height:0}
+            #idTableArea,#scTableArea{flex:1 1 0%;min-height:0;height:auto;overflow:auto;padding-bottom:8px}
+
+            /* 对照表 / VM选型 */
+            #pageCmp .cmp-content,#pageVm .vm-content{min-height:0;overflow:hidden;padding-bottom:0}
+            #pageCmp .cmp-body,#pageVm .vm-body{flex:1 1 0%;min-height:0;overflow:auto;padding-bottom:8px}
+
+            /* 系列总览 */
+            #pageIdOverview .overview-content,#pageScOverview .overview-content{min-height:0;overflow:hidden;padding-bottom:4px}
+            #pageIdOverview .overview-table-wrap,#pageScOverview .overview-table-wrap{flex:1 1 0%;min-height:0;overflow:auto;padding-bottom:8px}
+
+            /* PDA / 产品动态 */
+            #pagePda .content-panel,#pageUpdates .content-panel{flex:1 1 0%;min-height:0}
+            .updates-list{min-height:0;overflow-y:auto}
+
+            /* 左右分栏的左侧筛选栏（VM选型 / 对照表 / ID与SC系列全览）铺满整屏高度：
+               它们原写的是 position:sticky + align-self:flex-start + max-height:calc(100vh-52px)，
+               这是「整页可滚动」时代的写法 —— 粘附定位 + 按内容高度自适应，所以只和高 380-450px，
+               露出下方空白。满高布局下页面已不可滚，sticky 失去意义，改为与导航栏同样 stretch 拉满。 */
+            .vm-sidebar,.cmp-sidebar,.series-sidebar{
+                position:static;
+                align-self:stretch;
+                height:auto;
+                max-height:none;
+                overflow-y:auto;
+            }
+
+            /* 配单页左侧配件分类按钮：ID 侧最多 7 个分类、SC 侧最多 8 个，
+               原 padding 会把最后一项顶到 589 / 632px，超出 sidebar 底部（581）
+               并被底部 version-bar（top 552）遮住。
+               压缩内边距与行高：39px -> 25px，8 项共占 200px，全部可见。 */
+            /* ---- 调整入口：想改按钮高度就改这几行 ---- */
+            /* 按钮外框：padding 上下 = 3px，margin-bottom = 项间距 */
+            #idAccessoryCategories .accessory-category,
+            #scAccessoryCategories .accessory-category{padding:2px 8px;margin-bottom:1px}
+            /* 左侧图标方块：尺寸直接决定按钮内撑高（20px） */
+            #idAccessoryCategories .accessory-icon,
+            #scAccessoryCategories .accessory-icon{width:20px;height:20px;line-height:20px;font-size:10px}
+            /* 文字列容器：高度必须 auto（写死会压扁两行文字导致重叠） */
+            #idAccessoryCategories .accessory-category-left,
+            #scAccessoryCategories .accessory-category-left{height:auto;gap:6px}
+            /* 名称行（11px / 行高1.1）与数量行（9px / 行高1.1）：两行合计约 22px */
+            #idAccessoryCategories .accessory-category-name,
+            #scAccessoryCategories .accessory-category-name{font-size:11px;line-height:1.1}
+            #idAccessoryCategories .accessory-category-count,
+            #scAccessoryCategories .accessory-category-count{font-size:9px;line-height:1.1}
+
+            /* 配单配置底框铺满 + 按钮按分类数自适应：
+               目标 —— 底框（.panel 白底）与导航栏同高；按钮区吃满剩余高度。
+               全库实测最多：ID 侧 7 个分类、SC 侧 8 个分类。
+               按钮 flex:1 1 auto 自动均分剩余高度，max-height:44px 防止
+               分类少时（1-2 个）被拉成夸张的高块。 */
+            /* 侧栏改 flex 列。注意：底部 version-bar 是 position:fixed 且水平范围 511~769，
+               不覆盖左侧栏（sidebar 水平 88~388），因此侧栏无需留白，panel 可铺满到底。 */
+            #pageIdBom .sidebar,#pageScBom .sidebar{display:flex;flex-direction:column;padding-bottom:0;box-sizing:border-box}
+            /* panel 白底框拉伸填满侧栏，内部再作 flex 列 */
+            #pageIdBom .sidebar>.panel,#pageScBom .sidebar>.panel{
+                flex:1 1 auto;min-height:0;height:auto;margin-bottom:0;
+                box-sizing:border-box;display:flex;flex-direction:column;overflow:hidden;
+            }
+            /* 分类按钮区吃满 panel 剩余高度；超出时自身滚动 */
+            #idAccessoryCategories,#scAccessoryCategories{
+                flex:1 1 auto;display:flex;flex-direction:column;
+                gap:1px;min-height:0;overflow-y:auto;justify-content:flex-start;
+            }
+            /* 单个按钮：均分剩余高度，但限制在 26~44px 之间
+               （>44 会让只有 1-2 个分类时按钮变成大方块） */
+            #idAccessoryCategories .accessory-category,
+            #scAccessoryCategories .accessory-category{
+                flex:1 1 auto;min-height:26px;max-height:44px;margin-bottom:0;
+            }
+
+            /* VM选型 / 对照表 / ID与SC全览：侧栏外框已铺满，但内部 .panel 白底框仍是
+               「按内容高度自适应」（flex:0 1 auto），下方露出一块灰底。
+               改为侧栏 flex 列 + panel 拉伸填满。 */
+            .vm-sidebar,.cmp-sidebar,.series-sidebar{display:flex;flex-direction:column}
+            .vm-sidebar>.panel,.cmp-sidebar>.panel,.series-sidebar>.panel{flex:1 1 auto;min-height:0;margin-bottom:0;overflow-y:auto}
+
+            /* PDA 对比：.pda-table-area 被 JS 写成内联 display:block，使 flex:1 失效，
+               .pda-table-scroll 又带 max-height:calc(100vh-220px)=373px，两者叠加后
+               滚动区被锁死且最后几行落在 version-bar（top 552）下。
+               用 !important 压掉内联 display，让滚动容器吃到真实剩余高度。
+               padding-bottom 34px 是为 fixed 的 version-bar 留出滚动余量。 */
+            #pagePda .pda-table-area{display:flex!important;flex-direction:column;min-height:0;overflow:hidden}
+            #pagePda .pda-table-scroll{max-height:none!important;flex:1 1 0%!important;min-height:0!important;overflow:auto!important;padding-bottom:6px!important}
+
+            /* 经销对照表系列筛选：共 14 个按钮，原按钮 padding 5px/行高使列表高 422px，
+               而面板可用高度只有 421px（list top=150，panel 底 571），恰好溢出 1px
+               导致出现纵向滚动条。压缩按钮内边距与间距后 14 项一次列全，无需滚动。 */
+            /* 经销对照表系列筛选：共 14 个按钮。面板可用高度 528px，去掉标题/搜索/筛选标题后
+               列表可占约 421px。按钮 flex:1 1 auto 均分剩余高度，当前每个约 28px
+               （原 23px），14 项一次列全且不出现滚动条。
+               调整入口：改 max-height 控制上限，min-height 控制下限。 */
+            #pageCmp .cmp-sidebar>.panel{
+                display:flex!important;flex-direction:column!important;overflow:hidden!important;
+            }
+            .cmp-filter-list{
+                flex:1 1 auto!important;min-height:0!important;
+                max-height:none!important;overflow-y:auto!important;gap:2px!important;
+                display:flex!important;flex-direction:column!important;
+            }
+            .cmp-filter-btn{
+                flex:1 1 auto!important;min-height:22px!important;max-height:36px!important;
+                padding:0 10px!important;line-height:1.45!important;
+                display:flex!important;align-items:center!important;justify-content:flex-start!important;
+            }
+            /* 产品动态：.updates-list 带 max-height:calc(100vh-220px)，只长到 373px，
+               下方留出 69px 白色空白。去掉上限改为填满剩余高度，
+               padding-bottom 40px 让最后一条能滚出 version-bar 遮挡区。 */
+            #pageUpdates .updates-list{max-height:none!important;min-height:0;overflow-y:auto;padding-bottom:12px!important}
+        }
+        /* === 首页：功能模块底框（与左侧导航栏等高） === */
+        @media (min-width:769px){
+            #pageHome .home-section{
+                flex:1 1 auto;min-height:0;margin-bottom:0;box-sizing:border-box;
+                background:#fff;border:1px solid #e2e8f0;border-radius:8px;
+                box-shadow:0 1px 3px rgba(0,0,0,0.1);padding:16px;
+                display:flex;flex-direction:column;overflow:hidden;
+            }
+            #pageHome .home-section-head{flex:0 0 auto;margin-bottom:12px}
+            #pageHome .home-grid{flex:1 1 auto;min-height:0;grid-auto-rows:1fr}
+        }
     </style>
 </head>
 <body>
@@ -1269,14 +1533,14 @@
         <div class="header-left">
             <div class="header-logo"><span class="logo-text">智能产品线配单工具</span></div>
             <div style="display:flex;align-items:center;gap:10px;margin-top:8px;">
-                <div class="header-logo" style="font-size:10px;color:#94a3b8">V2.4.4</div>
+                <div class="header-logo" style="font-size:10px;color:#94a3b8">V2.5.1</div>
                 <div class="header-logo" style="font-size:10px;color:#94a3b8" id="dataUpdateDate"></div>
             </div>
         </div>
     </div>
     <!-- ====== 公告配置（编辑这里修改公告内容和日期） ====== -->
     <script id="announceConfig" type="application/json">
-    {"content":"本次更新：\n新增IDH系列外包装、内衬、快速指南等出厂标配物料","date":"2026-12-09"}
+    {"content":"本次更新：\n1. PDA选型重构：支持全部参数对比、自由对比（最多3款）、关键词搜索全部参数\n2. 新增POE供电模块，ID2000系列100行网口型号支持选配\n3. 配件描述补全光源波长、IDH一体线缆子分类补IDH前缀","date":"2026-12-22"}
     </script>
     <!-- ====== /公告配置 ====== -->
         <div class="container">
@@ -1371,7 +1635,7 @@
                             <div class="home-card-title">PDA选型</div>
                             <div class="home-card-num">07</div>
                         </div>
-                        <div class="home-card-desc">IDP系列智能移动终端19个型号的参数对比，支持按系列、防护等级、NFC等条件筛选。</div>
+                        <div class="home-card-desc">IDP系列智能移动终端20个型号的参数对比，支持按系列、防护等级、NFC等条件筛选。</div>
                         <div class="home-card-footer">
                             <span class="home-card-link">选择PDA →</span>
                         </div>
@@ -1600,84 +1864,56 @@
             </div>
         </div>
         <!-- ====== /SC系列总览 ====== -->
-        <div id="pagePda" style="display:none;flex:1;min-width:0;flex-direction:column;gap:12px;">
-            <div class="content-panel" style="flex:1;">
-                <div class="content-header">
+        <div id="pagePda" class="pda-page" style="display:none;flex:1;min-width:0;flex-direction:column;gap:12px;">
+            <div class="content-panel" style="flex:1;display:flex;flex-direction:column;min-height:0;">
+                <div class="content-header pda-header">
                     <div class="content-title">
                         <div class="content-title-icon">📱</div>
                         PDA智能移动终端选型
                     </div>
-                </div>
-                <div class="pda-filter-bar">
-                    <div class="pda-filter-item">
-                        <label class="pda-filter-label">系列</label>
-                        <select class="pda-filter-select" id="pdaFilterSeries" onchange="pdaApplyFilters()">
-                            <option value="">全部系列</option>
-                        </select>
-                    </div>
-                    <div class="pda-filter-item">
-                        <label class="pda-filter-label">IP防护等级</label>
-                        <select class="pda-filter-select" id="pdaFilterIp" onchange="pdaApplyFilters()">
-                            <option value="">全部</option>
-                        </select>
-                    </div>
-                    <div class="pda-filter-item">
-                        <label class="pda-filter-label">NFC</label>
-                        <select class="pda-filter-select" id="pdaFilterNfc" onchange="pdaApplyFilters()">
-                            <option value="">全部</option>
-                        </select>
-                    </div>
-                    <div class="pda-filter-item">
-                        <label class="pda-filter-label">蓝牙</label>
-                        <select class="pda-filter-select" id="pdaFilterBluetooth" onchange="pdaApplyFilters()">
-                            <option value="">全部</option>
-                        </select>
-                    </div>
-                    <div class="pda-filter-item">
-                        <label class="pda-filter-label">操作系统</label>
-                        <select class="pda-filter-select" id="pdaFilterOs" onchange="pdaApplyFilters()">
-                            <option value="">全部</option>
-                        </select>
-                    </div>
-                    <div class="pda-filter-item">
-                        <label class="pda-filter-label">屏幕尺寸</label>
-                        <select class="pda-filter-select" id="pdaFilterScreen" onchange="pdaApplyFilters()">
-                            <option value="">全部</option>
-                        </select>
-                    </div>
-                    <div class="pda-filter-item">
-                        <label class="pda-filter-label">处理器</label>
-                        <select class="pda-filter-select" id="pdaFilterCpu" onchange="pdaApplyFilters()">
-                            <option value="">全部</option>
-                        </select>
-                    </div>
-                    <div class="pda-filter-item">
-                        <label class="pda-filter-label">OCR</label>
-                        <select class="pda-filter-select" id="pdaFilterOcr" onchange="pdaApplyFilters()">
-                            <option value="">全部</option>
-                        </select>
-                    </div>
-                    <div class="pda-filter-item">
-                        <label class="pda-filter-label">电池</label>
-                        <select class="pda-filter-select" id="pdaFilterBattery" onchange="pdaApplyFilters()">
-                            <option value="">全部</option>
-                        </select>
+                    <div class="pda-header-tools">
+                        <input type="search" class="pda-search" id="pdaSearch"
+                               placeholder="搜索型号、参数、系列…"
+                               aria-label="搜索型号或参数" oninput="pdaOnSearch(this.value)">
+                        <button type="button" class="pda-sheet-btn" id="pdaSheetBtn"
+                                onclick="pdaToggleSheet()">筛选</button>
+                        <div class="pda-mode-bar" id="pdaModeBar"></div>
                     </div>
                 </div>
-                <div style="padding:8px 12px;border-bottom:1px solid #e2e8f0;display:flex;justify-content:space-between;align-items:center;">
-                    <span style="font-size:12px;color:#64748b;" id="pdaCount">共 0 款型号</span>
+
+                <div class="pda-filter-bar" id="pdaFilterBar"></div>
+
+                <div class="pda-tools-bar">
+                    <span class="pda-count" id="pdaCount" aria-live="polite">共 0 款型号</span>
+                    <div class="pda-chips" id="pdaChips"></div>
+                    <div class="pda-selected-area" id="pdaSelectedArea"></div>
                 </div>
-                <div class="pda-table-scroll">
-                    <table class="pda-table" id="pdaTable">
-                        <thead id="pdaTableHead"></thead>
-                        <tbody id="pdaTableBody"></tbody>
-                    </table>
+
+                <div class="pda-diff-tools" id="pdaDiffTools">
+                    <label class="pda-diff-label">
+                        <input type="checkbox" id="pdaDiffOnly" onchange="pdaToggleDiff()">
+                        仅显示差异
+                    </label>
+                    <button type="button" class="pda-btn" onclick="pdaExportCsv()">导出 CSV</button>
                 </div>
+
+                <div class="pda-table-area" id="pdaTableArea"></div>
+
             </div>
         </div>
-    
 
-    <!-- ====== 产品动态页 ====== -->
+        <!-- PDA 详情抽屉 -->
+        <div id="pdaDetailOverlay" class="modal-overlay" onclick="if(event.target===this)pdaCloseDetail()">
+            <div class="modal pda-detail-modal">
+                <div class="modal-header">
+                    <div class="modal-title" id="pdaDetailTitle"></div>
+                    <button type="button" class="modal-close" onclick="pdaCloseDetail()" aria-label="关闭">✕</button>
+                </div>
+                <div class="modal-body" id="pdaDetailBody"></div>
+            </div>
+        </div>
+
+        <!-- ====== 产品动态页 ====== -->
     <div id="pageUpdates" style="display:none;flex:1;min-width:0;flex-direction:column;gap:12px;">
         <div class="content-panel" style="flex:1;">
             <div class="content-header">
@@ -1715,7 +1951,6 @@
     </div>
 </div>
 
-    <div class="version-bar">有任何建议和问题请及时联系蔡修钢 · 网址：<a href="https://cai0707-kiki.github.io/ID-BOM/" target="_blank" style="color:#f97316;text-decoration:none">https://cai0707-kiki.github.io/ID-BOM/</a></div>
     <button id="backToTop" class="back-to-top" title="返回顶部">↑</button>
     <!-- ====== 联系我们浮动按钮 ====== -->
     <div class="contact-float-btn" onclick="showContactModal()" title="联系我们">
@@ -1760,7 +1995,7 @@
                 </div>
             </div>
             <div class="contact-footer">
-                <span class="contact-footer-text">扫码关注，获取更多产品资讯与案例分享</span>
+                <span class="contact-footer-text">有任何建议和问题请及时联系蔡修钢</span>
             </div>
         </div>
     </div>
@@ -1870,6 +2105,7 @@
     <script src="scripts/mapping_data.js"></script>
     <script src="scripts/vm_dongle_data.js"></script>
     <script src="scripts/pda_data.js"></script>
+    <script src="scripts/pda_ui.js"></script>
     <script src="scripts/product_updates.js"></script>
     <script>
     /* ==================== 列索引常量 ==================== */
@@ -4503,100 +4739,6 @@
         document.getElementById('vmTableArea').innerHTML = h;
         document.getElementById('vmStats').textContent = '共 ' + data.length + ' 条';
     }
-    /* ==================== PDA选型功能 ==================== */
-    var pdaInitialized = false;
-    var pdaFilteredModels = [];
-    var pdaFilterGetters = {
-        series: function(m) { return m.main; },
-        ip: function(m) { var v = (m.params['IP防护等级'] || '').toUpperCase(); var mch = v.match(/IP\d+/); return mch ? mch[0] : v; },
-        nfc: function(m) { var v = m.params['NFC/工作频率'] || ''; return (!v || v.indexOf('不支持') !== -1) ? '不支持' : '支持'; },
-        bluetooth: function(m) { var v = (m.params['蓝牙'] || '').trim(); var match = v.match(/BT\s*(\d+(?:\.\d+)?)/i); return match ? 'BT' + match[1] : v; },
-        os: function(m) { var v = (m.params['操作系统'] || '').match(/Android\s*V?(\d+(?:\.\d+)?)/i); return v ? 'Android ' + v[1] : (m.params['操作系统'] || '').trim(); },
-        screen: function(m) { var v = (m.params['显示屏'] || '').match(/(\d+(?:\.\d+)?)英寸/); return v ? v[1] + '英寸' : ''; },
-        cpu: function(m) { var v = (m.params['处理器'] || '').match(/(\d+\.\d+)\s*GHz/); return v ? v[1] + 'GHz' : ''; },
-        ocr: function(m) { var v = (m.params['OCR'] || '').trim(); return (!v || v.indexOf('不支持') !== -1) ? '不支持' : '支持'; },
-        battery: function(m) { var v = (m.params['电池'] || '').match(/(\d+)\s*mAh/); return v ? v[1] + 'mAh' : ''; }
-    };
-    var pdaSelectIds = {
-        series: 'pdaFilterSeries', ip: 'pdaFilterIp', nfc: 'pdaFilterNfc',
-        bluetooth: 'pdaFilterBluetooth', os: 'pdaFilterOs', screen: 'pdaFilterScreen',
-        cpu: 'pdaFilterCpu', ocr: 'pdaFilterOcr', battery: 'pdaFilterBattery'
-    };
-
-    function pdaInit() {
-        if (pdaInitialized) return;
-        pdaInitialized = true;
-        pdaPopulateFilters();
-        pdaApplyFilters();
-    }
-
-    function pdaPopulateFilters() {
-        var data = window.PDA_DATA;
-        if (!data) return;
-        var models = data.models;
-        Object.keys(pdaFilterGetters).forEach(function(key) {
-            var vals = [];
-            var seen = {};
-            models.forEach(function(m) {
-                var v = pdaFilterGetters[key](m);
-                if (v && !seen[v]) { seen[v] = true; vals.push(v); }
-            });
-            var sel = document.getElementById(pdaSelectIds[key]);
-            if (sel) {
-                vals.sort().forEach(function(v) {
-                    var opt = document.createElement('option');
-                    opt.value = v; opt.textContent = v;
-                    sel.appendChild(opt);
-                });
-            }
-        });
-    }
-
-    function pdaApplyFilters() {
-        var data = window.PDA_DATA;
-        if (!data) return;
-        var models = data.models;
-        var activeFilters = {};
-        Object.keys(pdaSelectIds).forEach(function(key) {
-            var sel = document.getElementById(pdaSelectIds[key]);
-            if (sel && sel.value) activeFilters[key] = sel.value;
-        });
-        pdaFilteredModels = models.filter(function(m) {
-            for (var key in activeFilters) {
-                if (!activeFilters[key]) continue;
-                var mv = pdaFilterGetters[key](m);
-                if (mv !== activeFilters[key]) return false;
-            }
-            return true;
-        });
-        pdaRenderTable();
-    }
-
-    function pdaRenderTable() {
-        var data = window.PDA_DATA;
-        if (!data) return;
-        var head = document.getElementById('pdaTableHead');
-        var body = document.getElementById('pdaTableBody');
-        var count = document.getElementById('pdaCount');
-        count.textContent = '共 ' + pdaFilteredModels.length + ' 款型号';
-        var h = '<tr><th>参数项</th>';
-        pdaFilteredModels.forEach(function(m) {
-            h += '<th title="' + escapeHtml(m.sub) + '">' + escapeHtml(m.sub) + '</th>';
-        });
-        h += '</tr>';
-        head.innerHTML = h;
-        var b = '';
-        data.paramOrder.forEach(function(p) {
-            b += '<tr><td title="' + escapeHtml(p) + '">' + escapeHtml(p) + '</td>';
-            pdaFilteredModels.forEach(function(m) {
-                var val = m.params[p] || '-';
-                b += '<td title="' + escapeHtml(val) + '">' + escapeHtml(val) + '</td>';
-            });
-            b += '</tr>';
-        });
-        body.innerHTML = b;
-    }
-
     function initCmpFilter() {
         var series = [];
         var seen = {};
