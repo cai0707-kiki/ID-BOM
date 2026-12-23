@@ -4022,6 +4022,44 @@
         return '';
     }
 
+    /**
+     * 把列表滚回第一行。
+     * 桌面端满高布局下 html/body 为 overflow:hidden，整页不可滚，真正的滚动容器是列表自身；
+     * 移动端仍是整页滚动，列表容器 overflow 为 visible 不可滚。
+     * 因此按「容器能否滚动」分流，两条路径都覆盖。
+     *
+     * @param {Element} el      目标列表容器
+     * @param {boolean} instant true = 瞬时定位（切换系列后内容已整体替换，平滑滚动毫无语义）
+     */
+    function scrollListToTop(el, instant) {
+        var behavior = instant ? 'auto' : 'smooth';
+        if (el && canScrollY(el)) {
+            if (typeof el.scrollTo === 'function') {
+                try { el.scrollTo({ top: 0, behavior: behavior }); return; } catch (e) {}
+            }
+            el.scrollTop = 0;
+            return;
+        }
+        // 容器不可滚 → 退回整页滚动（移动端）
+        if (window.pageYOffset > 0 || document.documentElement.scrollTop > 0) {
+            window.scrollTo({ top: 0, behavior: behavior });
+        }
+    }
+
+    /**
+     * 判断元素是否「纵向真的可滚」。
+     * 只比 scrollHeight > clientHeight 不够：overflow:hidden 时条件成立但 scrollTo 无效，
+     * 此时若又退回 window 而 window 也不滚，就会两头落空。
+     */
+    function canScrollY(el) {
+        if (!el) return false;
+        if (el.scrollHeight <= el.clientHeight + 1) return false;
+        var ov = '';
+        try { ov = window.getComputedStyle(el).overflowY; } catch (e) { return true; }
+        return ov === 'auto' || ov === 'scroll' || ov === 'overlay';
+    }
+    window.canScrollY = canScrollY;
+
     function centerOverviewRow(wrap, target) {
         var rows = wrap.querySelectorAll('tr[data-code]');
         var tr = null;
@@ -4029,21 +4067,39 @@
             if (rows[i].getAttribute('data-code') === target.code
                 && rows[i].getAttribute('data-kind') === target.kind) { tr = rows[i]; break; }
         }
-        if (!tr) { window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
+        if (!tr) { scrollListToTop(wrap, true); return; }
         var rect = tr.getBoundingClientRect();
-        var targetY = window.scrollY + rect.top - (window.innerHeight - rect.height) / 2;
-        var maxY = document.documentElement.scrollHeight - window.innerHeight;
-        if (targetY > maxY) targetY = maxY;
-        if (targetY < 0) targetY = 0;
-        // 方案C：瞬时定位（不平滑滚动），高亮从到位那一刻立即开始，
-        // 避免平滑滚动耗时吞掉 1s 闪底动画导致远处物料看不到底色
-        window.scrollTo({ top: targetY });
+        // 满高布局下 html/body 是 overflow:hidden，整页不可滚，偏移必须相对列表容器计算；
+        // 移动端容器 overflow 为 visible 不可滚，退回整页坐标。
+        if (canScrollY(wrap)) {
+            var wrapTop = wrap.getBoundingClientRect().top;
+            var targetY = wrap.scrollTop + (rect.top - wrapTop) - (wrap.clientHeight - rect.height) / 2;
+            var maxY = wrap.scrollHeight - wrap.clientHeight;
+            if (targetY > maxY) targetY = maxY;
+            if (targetY < 0) targetY = 0;
+            // 方案C：瞬时定位（不平滑滚动），高亮从到位那一刻立即开始，
+            // 避免平滑滚动耗时吞掉 1s 闪底动画导致远处物料看不到底色
+            wrap.scrollTop = targetY;
+        } else {
+            var pageY = window.pageYOffset + rect.top - (window.innerHeight - rect.height) / 2;
+            var maxPageY = document.documentElement.scrollHeight - window.innerHeight;
+            if (pageY > maxPageY) pageY = maxPageY;
+            if (pageY < 0) pageY = 0;
+            window.scrollTo({ top: pageY });
+        }
         if (!tr.isConnected) return;
+        // 同一行连续定位时，class 已在则 add 是空操作、动画不会重播；
+        // 先移除并强制重排，让动画每次都能重新开始。
+        tr.classList.remove('row-flash');
+        void tr.offsetWidth;
         tr.classList.add('row-flash');
-        tr.addEventListener('animationend', function handler() {
+        if (tr.__flashHandler) tr.removeEventListener('animationend', tr.__flashHandler);
+        tr.__flashHandler = function() {
             tr.classList.remove('row-flash');
-            tr.removeEventListener('animationend', handler);
-        });
+            tr.removeEventListener('animationend', tr.__flashHandler);
+            tr.__flashHandler = null;
+        };
+        tr.addEventListener('animationend', tr.__flashHandler);
     }
 
     function jumpOverviewToProduct(side, idx) {
@@ -4296,7 +4352,7 @@
         if (rows.length === 0) {
             document.getElementById('idOverviewTableWrap').innerHTML =
                 '<div class="empty-state"><div class="empty-state-icon">📭</div><h3>该系列暂无数据</h3></div>';
-            window.scrollTo({ top: 0, behavior: 'smooth' });
+            scrollListToTop(document.getElementById('idOverviewTableWrap'), true);
             return;
         }
 
@@ -4355,7 +4411,7 @@
         if (opts && opts.centerOn) {
             centerOverviewRow(wrap, opts.centerOn);
         } else {
-            window.scrollTo({ top: 0, behavior: 'smooth' });
+            scrollListToTop(wrap, true);
         }
     }
 
@@ -4458,7 +4514,7 @@
         if (rows.length === 0) {
             document.getElementById('scOverviewTableWrap').innerHTML =
                 '<div class="empty-state"><div class="empty-state-icon">📭</div><h3>该系列暂无数据</h3></div>';
-            window.scrollTo({ top: 0, behavior: 'smooth' });
+            scrollListToTop(document.getElementById('scOverviewTableWrap'), true);
             return;
         }
 
@@ -4511,7 +4567,7 @@
         if (opts && opts.centerOn) {
             centerOverviewRow(wrap, opts.centerOn);
         } else {
-            window.scrollTo({ top: 0, behavior: 'smooth' });
+            scrollListToTop(wrap, true);
         }
     }
 
@@ -4558,11 +4614,11 @@
     }
 
     function switchPage(page) {
+    // 用 toggle 一次算完。旧写法直接对 getAttribute('onclick') 调 indexOf，
+    // 任何一个 .nav-item 漏写 onclick 就会抛 TypeError，导致整个切页失效、无任何提示。
     document.querySelectorAll('.nav-item').forEach(function(t) {
-        t.classList.remove('active');
-    });
-    document.querySelectorAll('.nav-item').forEach(function(t) {
-        if (t.getAttribute('onclick').indexOf("'" + page + "'") !== -1) t.classList.add('active');
+        var m = (t.getAttribute('onclick') || '').match(/switchPage\(\s*['"]([^'"]+)['"]/);
+        t.classList.toggle('active', !!m && m[1] === page);
     });
 
     // 隐藏所有页面
@@ -4619,6 +4675,11 @@
         if (!updatesInitialized) {
             initUpdates();
         }
+    }
+
+    // 切页后滚动容器变了，刷新返回顶部按钮状态
+    if (typeof window.__refreshBackToTop === 'function') {
+        window.__refreshBackToTop();
     }
     }
 
@@ -4820,7 +4881,7 @@
         document.getElementById('cmpStats').textContent =
             '共 ' + cmpFiltered.length + ' / ' + cmpData.length + ' 条';
         
-        window.scrollTo({ top: 0, behavior: 'smooth' });
+        scrollListToTop(document.getElementById('cmpTableArea'), true);
     }
 
     /* ==================== HTML 转义 ==================== */
@@ -4879,38 +4940,55 @@
             return escapeHtml(line.replace(m[0], PH)).split(PH).join(imgHtml);
         }).join('<br>');
     }
+    /**
+     * 生成缩略图 HTML。
+     * 所有进入属性的值一律经 escapeHtml，绝不做「JS 字符串转义再塞 HTML 属性」
+     * 这种双层转义（HTML 解析器不认 \\"，会在引号处直接截断属性 → 可被注入任意属性）。
+     * 点击放大改走 data-act 事件委托，不再生成内联 onclick。
+     */
     function getImageHtml(imgName, className, width, height, imgType) {
         className = className || 'img-thumb';
-        width = width || 42;
-        height = height || 42;
+        width = parseInt(width, 10) || 42;
+        height = parseInt(height, 10) || 42;
         if (!imgName) {
             return '<span class="img-thumb-placeholder">—</span>';
         }
-        imgName = imgName.replace(/\\r$/g, '').replace(/\r$/g, '');
+        imgName = String(imgName).replace(/\\r$/g, '').replace(/\r$/g, '').trim();
+        if (!imgName) {
+            return '<span class="img-thumb-placeholder">—</span>';
+        }
         // 如果没有前缀，根据类型自动补 ID_CAM/ 或 ID_ACC/
         if (imgName.indexOf('/') < 0) {
             imgName = (imgType === 'camera' ? 'ID_CAM/' : 'ID_ACC/') + imgName;
         }
-        var safeName = imgName.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
-        var safeJsName = imgName.replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/"/g, '\\"');
+        var safeName = escapeHtml(imgName);
         // 缩略图路径：IMG/ID_CAM/THUMB/xxx.png 或 IMG/ID_ACC/THUMB/xxx.png
         var parts = safeName.split('/');
         var thumbSrc = parts.length > 1
             ? 'IMG/' + parts[0] + '/THUMB/' + parts[1] + '.png'
             : 'IMG/THUMB/' + safeName + '.png';
         var fullSrc = 'IMG/' + safeName + '.png';
-        return '<img class="' + className + '" '
+        return '<img class="' + escapeHtml(className) + '" '
             + 'src="' + thumbSrc + '" '
-            + 'data-img="' + imgName + '" '
+            + 'data-img="' + safeName + '" '
             + 'data-full="' + fullSrc + '" '
             + 'loading="lazy" '
             + 'width="' + width + '" '
             + 'height="' + height + '" '
             + 'alt="' + safeName + '" '
             + 'title="点击放大查看" '
-            + 'onclick="event.stopPropagation();showImg(\'' + safeJsName + '\')" '
+            + 'data-act="zoom" '
             + 'onerror="handleImageError(this)">';
     }
+
+    /* 图片点击放大：事件委托，只注册一次。
+       data-img 由 getAttribute 读回时会自动解码 HTML 实体，拿到的是原始型号名。 */
+    document.addEventListener('click', function(e) {
+        var img = e.target && e.target.closest ? e.target.closest('img[data-act="zoom"]') : null;
+        if (!img) return;
+        e.stopPropagation();
+        showImg(img.getAttribute('data-img'));
+    });
 
     function handleImageError(imgElement) {
         if (imgElement.dataset.errorHandled) return;
@@ -5086,38 +5164,152 @@ document.addEventListener('DOMContentLoaded', function() {
         })();
 
         // ===== 返回顶部按钮逻辑 =====
+        // 桌面端满高布局后整页不再滚动，滚动下沉到各页内部容器；
+        // 移动端仍是 window 整页滚动，两条路径都要兼容。
         (function() {
             var btn = document.getElementById('backToTop');
             if (!btn) return;
 
-            function getScrollY() {
-                var y = window.pageYOffset || document.documentElement.scrollTop || 0;
-                var el;
-                el = document.getElementById('updatesList');
-                if (el && el.scrollTop > y) y = el.scrollTop;
-                el = document.querySelector('.pda-table-scroll');
-                if (el && el.scrollTop > y) y = el.scrollTop;
-                return y;
+            // 各页内部滚动容器。新增页面 / 列表时在此登记，
+            // 或直接给元素加 data-scroller 属性（无需改这里）。
+            var SCROLLER_IDS = [
+                'idTableArea',            // ID 智能配单
+                'scTableArea',            // SC 智能配单
+                'vmTableArea',            // VM 智能选型
+                'cmpTableArea',           // 经销对照表
+                'idOverviewTableWrap',    // ID 系列全览
+                'scOverviewTableWrap',    // SC 系列全览
+                'updatesList'             // 产品动态
+            ];
+            var SCROLLER_SELECTORS = [
+                '.pda-table-scroll'       // PDA 选型
+            ];
+
+            // 点击回顶后平滑滚动会持续一段时间（长表可达 1.5 秒以上，与滚动距离相关），
+            // 期间 scroll 事件会把按钮重新点亮，观感上像「点了没反应 / 按钮失灵」。
+            // 因此用 settling 标记：复位进行中一律隐藏，直到所有容器与整页都回到顶部。
+            var settling = false;
+            var settleDeadline = 0;
+            var ticking = false;
+
+            function collectScrollers() {
+                var list = [];
+                SCROLLER_IDS.forEach(function(id) {
+                    var el = document.getElementById(id);
+                    if (el) list.push(el);
+                });
+                SCROLLER_SELECTORS.forEach(function(sel) {
+                    Array.prototype.forEach.call(
+                        document.querySelectorAll(sel), function(el) { list.push(el); }
+                    );
+                });
+                // 声明式标记：带 data-scroller 的元素自动纳入，避免再次漏登记
+                Array.prototype.forEach.call(
+                    document.querySelectorAll('[data-scroller]'), function(el) {
+                        if (list.indexOf(el) === -1) list.push(el);
+                    }
+                );
+                return list;
             }
 
-            // 用 setInterval 轮询，兼容所有场景（window 滚动 / 内部容器滚动）
-            setInterval(function() {
-                if (getScrollY() > 300) {
+            // 隐藏页（display:none）的容器 clientHeight 为 0，天然排除
+            function isVisible(el) {
+                return !!el && el.clientHeight > 0 && el.getClientRects().length > 0;
+            }
+
+            function windowTop() {
+                return window.pageYOffset || document.documentElement.scrollTop || 0;
+            }
+
+            // 显示阈值：80px 与容器高度 15% 取较小者，下限 40。
+            // 产品动态最大滚动量仅约 206px，固定 300 会让按钮在该页永不出现。
+            function thresholdOf(el, size) {
+                var h = el ? el.clientHeight : size;
+                return Math.max(40, Math.min(80, h * 0.15));
+            }
+
+            /**
+             * 重新计算按钮显示状态。
+             * 取「容器滚动量」与「整页滚动量」的较大者判定，
+             * 使桌面端（容器滚）与移动端（整页滚）都成立。
+             */
+            function refresh() {
+                var maxTop = 0;
+                var maxThreshold = 80;
+                collectScrollers().forEach(function(el) {
+                    if (!isVisible(el)) return;
+                    if (el.scrollTop > maxTop) {
+                        maxTop = el.scrollTop;
+                        maxThreshold = thresholdOf(el, 0);
+                    }
+                });
+
+                var winTop = windowTop();
+                if (winTop > maxTop) {
+                    maxTop = winTop;
+                    maxThreshold = thresholdOf(null, window.innerHeight || 600);
+                }
+
+                // 复位进行中：只要还没滚回顶部就保持隐藏；已归零则结束复位状态。
+                // settleDeadline 兜底，避免某些环境下 scroll 事件不再触发导致永久隐藏。
+                if (settling) {
+                    if (maxTop <= 0 || Date.now() > settleDeadline) {
+                        settling = false;
+                    } else {
+                        btn.classList.remove('show');
+                        return;
+                    }
+                }
+
+                if (maxTop > maxThreshold) {
                     btn.classList.add('show');
                 } else {
                     btn.classList.remove('show');
                 }
-            }, 200);
+            }
+
+            // scroll 不冒泡，但 capture 阶段能捕获到内部容器滚动。
+            // 一次拖动会连续触发几十次事件，逐次做 DOM 查询 + 强制布局是浪费，用 rAF 节流。
+            function onAnyScroll() {
+                if (ticking) return;
+                ticking = true;
+                requestAnimationFrame(function() {
+                    ticking = false;
+                    refresh();
+                });
+            }
+
+            document.addEventListener('scroll', onAnyScroll, { capture: true, passive: true });
+            window.addEventListener('resize', onAnyScroll, { passive: true });
 
             btn.addEventListener('click', function(e) {
                 e.preventDefault();
-                window.scrollTo({ top: 0, behavior: 'smooth' });
-                var el;
-                el = document.getElementById('updatesList');
-                if (el) el.scrollTop = 0;
-                el = document.querySelector('.pda-table-scroll');
-                if (el) el.scrollTop = 0;
+
+                settling = true;
+                settleDeadline = Date.now() + 3000;
+
+                // 复位当前页所有已滚动的可见容器，不只复位滚得最多的那一个；
+                // 否则多滚动区页面上只能回去一半，而按钮已隐藏、无法再点第二次。
+                collectScrollers().forEach(function(el) {
+                    if (!isVisible(el) || el.scrollTop <= 0) return;
+                    if (typeof el.scrollTo === 'function') {
+                        try { el.scrollTo({ top: 0, behavior: 'smooth' }); return; } catch (err) {}
+                    }
+                    el.scrollTop = 0;
+                });
+
+                // 移动端整页滚动回顶
+                if (windowTop() > 0) {
+                    try { window.scrollTo({ top: 0, behavior: 'smooth' }); }
+                    catch (err) { window.scrollTo(0, 0); }
+                }
+
+                btn.classList.remove('show');
             });
+
+            // 切页后由 switchPage 调用，重置按钮状态
+            window.__refreshBackToTop = refresh;
+            refresh();
         })();
     });
 
