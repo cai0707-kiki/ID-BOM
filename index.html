@@ -533,6 +533,9 @@
     .overview-count{font-size:10px}
     .overview-table-wrap{
         flex:1 1 0% !important;
+        /* 内容被整体替换时禁止浏览器自行调整 scrollTop：行数剧变（如 89 行 → 126 行）
+           时滚动锚定会把定位结果额外推移，导致搜索跳转落到目标行之后。 */
+        overflow-anchor:none;
         min-height:200px;
         height:auto !important;
         max-height:none;
@@ -1397,7 +1400,7 @@
 
             /* 系列总览 */
             #pageIdOverview .overview-content,#pageScOverview .overview-content{min-height:0;overflow:hidden;padding-bottom:4px}
-            #pageIdOverview .overview-table-wrap,#pageScOverview .overview-table-wrap{flex:1 1 0%;min-height:0;overflow:auto;padding-bottom:8px}
+            #pageIdOverview .overview-table-wrap,#pageScOverview .overview-table-wrap{flex:1 1 0%;min-height:0;overflow:auto;padding-bottom:8px;overflow-anchor:none}
 
             /* PDA / 产品动态 */
             #pagePda .content-panel,#pageUpdates .content-panel{flex:1 1 0%;min-height:0}
@@ -4068,25 +4071,66 @@
                 && rows[i].getAttribute('data-kind') === target.kind) { tr = rows[i]; break; }
         }
         if (!tr) { scrollListToTop(wrap, true); return; }
-        var rect = tr.getBoundingClientRect();
-        // 满高布局下 html/body 是 overflow:hidden，整页不可滚，偏移必须相对列表容器计算；
-        // 移动端容器 overflow 为 visible 不可滚，退回整页坐标。
-        if (canScrollY(wrap)) {
-            var wrapTop = wrap.getBoundingClientRect().top;
-            var targetY = wrap.scrollTop + (rect.top - wrapTop) - (wrap.clientHeight - rect.height) / 2;
-            var maxY = wrap.scrollHeight - wrap.clientHeight;
-            if (targetY > maxY) targetY = maxY;
-            if (targetY < 0) targetY = 0;
-            // 方案C：瞬时定位（不平滑滚动），高亮从到位那一刻立即开始，
-            // 避免平滑滚动耗时吞掉 1s 闪底动画导致远处物料看不到底色
-            wrap.scrollTop = targetY;
-        } else {
-            var pageY = window.pageYOffset + rect.top - (window.innerHeight - rect.height) / 2;
-            var maxPageY = document.documentElement.scrollHeight - window.innerHeight;
-            if (pageY > maxPageY) pageY = maxPageY;
-            if (pageY < 0) pageY = 0;
-            window.scrollTo({ top: pageY });
+
+        // 定位抽成幂等动作：对同一行反复调用结果一致，因此可以安全重放。
+        // 表格是 innerHTML 整体替换的，替换瞬间的布局基准未必已是最终状态 ——
+        // 行数剧变（如 89 行 → 126 行）、图片与字体回流都会让 scrollHeight 在随后
+        // 几帧里再变一次。只在替换后立刻量一次，就会按旧基准算偏移，
+        // 表现为「首次切系列后搜索跳错位置，同一系列再搜一次就对了」。
+        function align() {
+            if (!tr.isConnected) return;
+            var rect = tr.getBoundingClientRect();
+            // 满高布局下 html/body 是 overflow:hidden，整页不可滚，偏移必须相对列表容器计算；
+            // 移动端容器 overflow 为 visible 不可滚，退回整页坐标。
+            if (canScrollY(wrap)) {
+                var wrapTop = wrap.getBoundingClientRect().top;
+                var targetY = wrap.scrollTop + (rect.top - wrapTop) - (wrap.clientHeight - rect.height) / 2;
+                var maxY = wrap.scrollHeight - wrap.clientHeight;
+                if (targetY > maxY) targetY = maxY;
+                if (targetY < 0) targetY = 0;
+                // 瞬时定位（不平滑滚动），高亮从到位那一刻立即开始，
+                // 避免平滑滚动耗时吞掉 1s 闪底动画导致远处物料看不到底色
+                wrap.scrollTop = targetY;
+            } else {
+                var pageY = window.pageYOffset + rect.top - (window.innerHeight - rect.height) / 2;
+                var maxPageY = document.documentElement.scrollHeight - window.innerHeight;
+                if (pageY > maxPageY) pageY = maxPageY;
+                if (pageY < 0) pageY = 0;
+                window.scrollTo({ top: pageY });
+            }
         }
+
+        align();
+        // 补正的唯一目的是吸收「替换瞬间布局还没稳定」造成的偏差，
+        // 而不是持续把用户钉在目标行上。所以每次 align 后记下我们设定的位置，
+        // 下一次补正前先比对：位置被改过就说明用户自己滚了，立刻停手，
+        // 避免把用户拽回目标行（那比跳偏更难受）。
+        var expectTop = wrap.scrollTop;
+        function settle() {
+            if (!tr.isConnected) return;
+            if (Math.abs(wrap.scrollTop - expectTop) > 2) return;  // 用户已接手，放弃补正
+            align();
+            expectTop = wrap.scrollTop;
+        }
+
+        // 按帧补两次校正（约 32ms）：此时表格布局已稳定，校正量通常为 0；
+        // 只有首次测量的基准确实偏了时才起作用。
+        if (typeof requestAnimationFrame === 'function') {
+            requestAnimationFrame(function() {
+                settle();
+                requestAnimationFrame(settle);
+            });
+        }
+        // 中文字体（微软雅黑等）首次参与排版时行高会变，导致 scrollHeight 偏小，
+        // 上面的 clamp 就会把 targetY 钳到偏小的旧值 —— 这正是「首次搜索跳错、再搜一次就对」的成因。
+        // 字体就绪后再校一次，限定 1.5s 内，且用户已滚动则放弃。
+        if (document.fonts && document.fonts.ready && typeof document.fonts.ready.then === 'function') {
+            var fontT0 = Date.now();
+            document.fonts.ready.then(function() {
+                if (Date.now() - fontT0 <= 1500) settle();
+            });
+        }
+
         if (!tr.isConnected) return;
         // 同一行连续定位时，class 已在则 add 是空操作、动画不会重播；
         // 先移除并强制重排，让动画每次都能重新开始。
