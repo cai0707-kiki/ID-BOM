@@ -48,6 +48,7 @@ var SPEC_MAPPING_DATA = [
 {"型号":"MV-ID2013EM-05N-RBP","URL":"https://www.hikrobotics.com/cn/machinevision/productdetail/?id=9608"},
 {"型号":"MV-ID2013EMI-03N-RBN","URL":"https://www.hikrobotics.com/cn/machinevision/productdetail/?id=13319"},
 {"型号":"MV-ID2013EMI-03N-RBP","URL":"https://www.hikrobotics.com/cn/machinevision/productdetail/?id=13320"},
+{"型号":"MV-ID2013EMI-03N-RBP-S","URL":"https://www.hikrobotics.com/cn/machinevision/productdetail/?id=13440"},
 {"型号":"MV-ID2013EMI-05-RBN","URL":"https://www.hikrobotics.com/cn/machinevision/productdetail/?id=13327"},
 {"型号":"MV-ID2013EMI-05-RBN-S","URL":"https://www.hikrobotics.com/cn/machinevision/productdetail/?id=13318"},
 {"型号":"MV-ID2013EMI-05-RBN-SU","URL":"https://www.hikrobotics.com/cn/machinevision/productdetail/?id=13306"},
